@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("pharmacy") // pharmacy, driver, admin
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pharmacy   Pharmacy?
+  orders     Order[]    @relation("DriverOrders")
+  auditLogs  AuditLog[]
+}
+
+model Pharmacy {
+  id        String   @id @default(cuid())
+  name      String
+  address   String
+  phone     String
+  license   String?
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id              String    @id @default(cuid())
+  patientName     String
+  patientDOB      String
+  patientPhone    String?
+  medication      String
+  instructions    String?
+  address         String
+  city            String
+  state           String
+  zipCode         String
+  priority        String    @default("standard") // standard, urgent, scheduled
+  scheduledDate   DateTime?
+  status          String    @default("pending") // pending, ready, assigned, picked_up, in_transit, delivered, cancelled
+  notes           String?
+  
+  pharmacyId      String
+  pharmacy        Pharmacy  @relation(fields: [pharmacyId], references: [id])
+  
+  driverId        String?
+  driver          User?     @relation("DriverOrders", fields: [driverId], references: [id])
+  
+  delivery        Delivery?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Delivery {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  order         Order     @relation(fields: [orderId], references: [id])
+  
+  status        String    @default("pending") // pending, en_route, arrived, verified, completed, failed
+  
+  // GPS tracking
+  pickupLat     Float?
+  pickupLng     Float?
+  pickupTime    DateTime?
+  
+  deliveryLat   Float?
+  deliveryLng   Float?
+  deliveryTime  DateTime?
+  
+  // Verification
+  dobVerified   Boolean   @default(false)
+  signature     String?   // Base64 encoded signature image
+  photoProof    String?   // Base64 encoded photo
+  
+  // Temperature tracking for sensitive meds
+  tempRequired  Boolean   @default(false)
+  tempReading   Float?
+  
+  failureReason String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  entity    String   // order, delivery, user, etc.
+  entityId  String?
+  details   String?  // JSON string with additional details
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+}
